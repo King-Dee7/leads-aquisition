@@ -1,0 +1,18 @@
+# Feature Completed: Drip Sender & Email Metrics!
+
+Both the Drip-Sending (Daily Limits) and the Email Metrics (Reply/Bounce Tracking) features are built and fully operational! 
+
+### 1. Drip-Sending & Daily Limits
+- You can now configure your **Daily Send Limit** from the Settings modal directly in the Application.
+- The `Send All Ready` button has been completely replaced with a `Queue All Ready` button.
+- A background worker now runs every 5 minutes checking if you have outstanding queued emails AND checking how many emails you've sent today. 
+- If you're beneath the limit, it will fire off the oldest item in your queue.
+
+### 2. Inbox Metrics Polling
+- We didn't need any complex DB migrations! I wired it to check your connected Gmail inbox.
+- A new background worker checks your inbox every 30 minutes, identifying responses from people you've sent emails to.
+- It detects keywords like *postmaster* or *delivery failure* to automatically mark **bounces**.
+- If a lead replies to you, it automatically detects their email and marks them as **Replied!**
+- The UI now features four beautiful new metric cards below the progress bar that update in real-time.
+
+Your application is now significantly safer for cold outreach, preventing you from ending up in Gmail's spam-bin, and offering a robust data dashboard right away! 🚀

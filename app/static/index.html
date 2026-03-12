@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Onyx Client Acquisition</title>
+  <link rel="icon" type="image/svg+xml" href="/static/logo.svg" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    .status-pending {
+      @apply bg-gray-100 text-gray-600;
+    }
+
+    .status-verifying {
+      @apply bg-yellow-100 text-yellow-700;
+    }
+
+    .status-researching {
+      @apply bg-blue-100 text-blue-700;
+    }
+
+    .status-composing {
+      @apply bg-purple-100 text-purple-700;
+    }
+
+    .status-ready {
+      @apply bg-green-100 text-green-700;
+    }
+
+    .status-queued {
+      @apply bg-orange-100 text-orange-700;
+    }
+
+    .status-sent {
+      @apply bg-emerald-100 text-emerald-700;
+    }
+
+    .status-failed {
+      @apply bg-red-100 text-red-700;
+    }
+
+    [x-cloak] {
+      display: none;
+    }
+  </style>
+</head>
+
+<body class="bg-gray-50 text-gray-900 min-h-screen">
+
+  <!-- ── Top nav ─────────────────────────────────────────────────────────────── -->
+  <nav class="bg-white border-b border-gray-200 px-6 py-3 flex items-center justify-between">
+    <button onclick="showCampaigns()" class="flex items-center gap-3 hover:opacity-80 transition-opacity">
+      <img src="/static/logo.svg" alt="Onyx" class="h-8 w-auto" />
+      <span class="text-lg font-semibold tracking-tight">Onyx Client Acquisition</span>
+    </button>
+    <div class="flex items-center gap-3">
+      <span id="gmail-badge" class="text-sm px-3 py-1 rounded-full font-medium"></span>
+      <button onclick="openSettings()" class="text-gray-500 hover:text-gray-900 transition-colors" title="Settings">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+            d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+        </svg>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ── Main content ────────────────────────────────────────────────────────── -->
+  <main class="max-w-6xl mx-auto px-6 py-8">
+
+    <!-- Campaign list view -->
+    <div id="view-campaigns">
+      <div class="flex items-center justify-between mb-6">
+        <h1 class="text-2xl font-bold">Campaigns</h1>
+        <button onclick="openNewCampaign()"
+          class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors font-medium text-sm">
+          + New Campaign
+        </button>
+      </div>
+      <div id="campaigns-list" class="space-y-3">
+        <p class="text-gray-400 text-sm">Loading...</p>
+      </div>
+    </div>
+
+    <!-- Campaign detail view -->
+    <div id="view-campaign" class="hidden">
+      <div class="flex items-center gap-3 mb-6">
+        <button onclick="showCampaigns()" class="text-gray-400 hover:text-gray-700 transition-colors">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+          </svg>
+        </button>
+        <h1 id="campaign-name" class="text-2xl font-bold"></h1>
+        <span id="campaign-status-badge" class="text-xs px-2 py-1 rounded-full font-medium"></span>
+      </div>
+
+      <!-- Progress bar (shown while processing) -->
+      <div id="progress-section" class="hidden mb-6">
+        <div class="flex justify-between text-sm text-gray-500 mb-1">
+          <span>Processing leads...</span>
+          <span id="progress-text"></span>
+        </div>
+        <div class="w-full bg-gray-200 rounded-full h-2">
+          <div id="progress-bar" class="bg-blue-500 h-2 rounded-full transition-all duration-500" style="width:0%">
+          </div>
+        </div>
+      </div>
+
+      <!-- Actions bar -->
+      <div class="flex items-center gap-3 mb-4">
+        <span id="ready-count" class="text-sm text-gray-500"></span>
+        <button id="send-all-btn" onclick="sendAll()"
+          class="hidden bg-emerald-600 text-white px-4 py-2 rounded-lg hover:bg-emerald-700 transition-colors font-medium text-sm ml-auto">
+          Queue All Ready
+        </button>
+      </div>
+
+      <!-- Metrics Widgets -->
+      <div id="metrics-section" class="grid grid-cols-4 gap-4 mb-6">
+        <div class="bg-white border text-center border-gray-200 rounded-xl p-4 shadow-sm">
+          <p class="text-xs text-gray-500 font-semibold uppercase tracking-wide">Total Sent</p>
+          <p id="metric-sent" class="text-2xl font-bold mt-1 text-gray-900">0</p>
+        </div>
+        <div class="bg-white border text-center border-emerald-200 rounded-xl p-4 shadow-sm">
+          <p class="text-xs text-emerald-600 font-semibold uppercase tracking-wide">Replies</p>
+          <p id="metric-replies" class="text-2xl font-bold mt-1 text-emerald-700">0</p>
+        </div>
+        <div class="bg-white border text-center border-emerald-200 rounded-xl p-4 shadow-sm">
+          <p class="text-xs text-emerald-600 font-semibold uppercase tracking-wide">Reply Rate</p>
+          <p id="metric-reply-rate" class="text-2xl font-bold mt-1 text-emerald-700">0%</p>
+        </div>
+        <div class="bg-white border text-center border-red-200 rounded-xl p-4 shadow-sm">
+          <p class="text-xs text-red-600 font-semibold uppercase tracking-wide">Bounce Rate</p>
+          <p id="metric-bounce-rate" class="text-2xl font-bold mt-1 text-red-700">0%</p>
+        </div>
+      </div>
+
+      <!-- Leads table -->
+      <div class="bg-white rounded-xl border border-gray-200 overflow-hidden">
+        <table class="w-full text-sm">
+          <thead class="bg-gray-50 border-b border-gray-200">
+            <tr>
+              <th class="text-left px-4 py-3 font-medium text-gray-600">Name</th>
+              <th class="text-left px-4 py-3 font-medium text-gray-600">Company</th>
+              <th class="text-left px-4 py-3 font-medium text-gray-600">Email</th>
+              <th class="text-left px-4 py-3 font-medium text-gray-600 hidden md:table-cell">Research</th>
+              <th class="text-left px-4 py-3 font-medium text-gray-600">Status</th>
+              <th class="text-left px-4 py-3 font-medium text-gray-600">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="leads-table" class="divide-y divide-gray-100">
+            <tr>
+              <td colspan="6" class="px-4 py-6 text-center text-gray-400">Loading leads...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <!-- ── New Campaign modal ─────────────────────────────────────────────────── -->
+  <div id="modal-new-campaign" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-md p-6">
+      <h2 class="text-lg font-bold mb-4">New Campaign</h2>
+      <form onsubmit="createCampaign(event)" class="space-y-4">
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Campaign Name</label>
+          <input id="nc-name" type="text" required placeholder="e.g. Beauty Salons March"
+            class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Apollo CSV</label>
+          <input id="nc-file" type="file" accept=".csv" required
+            class="w-full text-sm text-gray-500 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-blue-50 file:text-blue-700 file:font-medium hover:file:bg-blue-100" />
+        </div>
+        <div class="flex gap-3 pt-2">
+          <button type="button" onclick="closeModal('modal-new-campaign')"
+            class="flex-1 border border-gray-300 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-50 text-sm font-medium">
+            Cancel
+          </button>
+          <button type="submit" id="nc-submit"
+            class="flex-1 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 text-sm font-medium">
+            Upload & Process
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ── Settings modal ─────────────────────────────────────────────────────── -->
+  <div id="modal-settings" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto">
+      <h2 class="text-lg font-bold mb-4">Settings</h2>
+
+      <!-- Gmail connection -->
+      <div class="mb-6 p-4 bg-gray-50 rounded-xl border border-gray-200">
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="font-medium text-sm">Gmail Connection</p>
+            <p id="settings-gmail-status" class="text-sm text-gray-500 mt-0.5"></p>
+          </div>
+          <a href="/auth/gmail"
+            class="bg-blue-600 text-white text-sm px-3 py-1.5 rounded-lg hover:bg-blue-700 transition-colors font-medium">
+            Connect
+          </a>
+        </div>
+      </div>
+
+      <!-- Agency context -->
+      <form onsubmit="saveSettings(event)" class="space-y-4">
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Your First Name</label>
+          <input id="s-first-name" type="text" required placeholder="Darius"
+            class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Agency Name <span
+              class="text-gray-400 font-normal">(optional)</span></label>
+          <input id="s-agency-name" type="text" placeholder="Asante Automations"
+            class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Value Proposition</label>
+          <p class="text-xs text-gray-400 mb-1">What your agency helps businesses do — this goes after "Been getting an
+            AI agency up and running recently to help businesses..."</p>
+          <textarea id="s-value-prop" required rows="2"
+            placeholder="automate the admin and repetitive side of things to save time, cut costs and uncover hidden profit"
+            class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"></textarea>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Portfolio Link <span
+              class="text-gray-400 font-normal">(optional)</span></label>
+          <input id="s-portfolio-link" type="text" placeholder="https://your-portfolio.com or your name/link"
+            class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          <p class="text-xs text-gray-400 mt-1">Shown as "You can view some of my work here: [link]" — leave blank to
+            omit.</p>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Daily Send Limit</label>
+          <input id="s-daily-limit" type="number" min="1" max="500" required placeholder="30"
+            class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          <p class="text-xs text-gray-400 mt-1">Maximum number of emails to drip-send per day. Max 30 recommended for
+            normal @gmail.com accounts.</p>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">AI Model</label>
+          <select id="s-llm-provider"
+            class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+            <option value="gemini">Gemini 1.5 Flash (free)</option>
+            <option value="openai">OpenAI GPT-4o Mini</option>
+            <option value="mistral">Mistral Small</option>
+          </select>
+          <p class="text-xs text-gray-400 mt-1">Make sure the corresponding API key is set in your .env file.</p>
+        </div>
+        <div class="flex gap-3 pt-2">
+          <button type="button" onclick="closeModal('modal-settings')"
+            class="flex-1 border border-gray-300 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-50 text-sm font-medium">
+            Cancel
+          </button>
+          <button type="submit"
+            class="flex-1 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 text-sm font-medium">
+            Save Settings
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ── Email preview modal ────────────────────────────────────────────────── -->
+  <div id="modal-preview" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-2xl p-6 max-h-[90vh] flex flex-col">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-lg font-bold">Email Draft</h2>
+        <button onclick="closeModal('modal-preview')" class="text-gray-400 hover:text-gray-700">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="mb-3">
+        <label class="block text-xs font-medium text-gray-500 mb-1 uppercase tracking-wide">Subject</label>
+        <input id="preview-subject" type="text"
+          class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+      </div>
+      <div class="flex-1 min-h-0 mb-4">
+        <label class="block text-xs font-medium text-gray-500 mb-1 uppercase tracking-wide">Body</label>
+        <textarea id="preview-body" rows="12"
+          class="w-full h-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none font-mono leading-relaxed"></textarea>
+      </div>
+      <div class="flex gap-3">
+        <button onclick="saveDraft()" id="preview-save-btn"
+          class="border border-gray-300 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-50 text-sm font-medium">
+          Save Edits
+        </button>
+        <button onclick="sendFromPreview()" id="preview-send-btn"
+          class="ml-auto bg-emerald-600 text-white px-6 py-2 rounded-lg hover:bg-emerald-700 text-sm font-medium">
+          Add to Queue
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Toast ──────────────────────────────────────────────────────────────── -->
+  <div id="toast" class="hidden fixed bottom-6 right-6 z-50 max-w-sm">
+    <div id="toast-inner" class="px-4 py-3 rounded-xl shadow-lg text-sm font-medium"></div>
+  </div>
+
+  <script>
+    // ── State ────────────────────────────────────────────────────────────────────
+    let currentCampaignId = null;
+    let pollInterval = null;
+    let previewLeadId = null;
+
+    // ── Init ─────────────────────────────────────────────────────────────────────
+    document.addEventListener('DOMContentLoaded', () => {
+      checkAuthStatus();
+      loadCampaigns();
+
+      // Handle ?gmail=connected redirect
+      if (location.search.includes('gmail=connected')) {
+        history.replaceState({}, '', '/');
+        toast('Gmail connected successfully!', 'success');
+        checkAuthStatus();
+      }
+    });
+
+    // ── Auth ─────────────────────────────────────────────────────────────────────
+    async function checkAuthStatus() {
+      const res = await fetch('/api/auth/status');
+      const data = await res.json();
+      const badge = document.getElementById('gmail-badge');
+      const settingsStatus = document.getElementById('settings-gmail-status');
+      if (data.gmail_connected) {
+        badge.textContent = 'Gmail connected';
+        badge.className = 'text-sm px-3 py-1 rounded-full font-medium bg-emerald-100 text-emerald-700';
+        if (settingsStatus) settingsStatus.textContent = 'Connected and ready to send.';
+      } else {
+        badge.textContent = 'Gmail not connected';
+        badge.className = 'text-sm px-3 py-1 rounded-full font-medium bg-red-100 text-red-700';
+        if (settingsStatus) settingsStatus.textContent = 'Not connected. Click Connect to authorize.';
+      }
+    }
+
+    // ── Campaigns list ────────────────────────────────────────────────────────────
+    async function loadCampaigns() {
+      const res = await fetch('/api/campaigns');
+      const campaigns = await res.json();
+      const el = document.getElementById('campaigns-list');
+
+      if (!campaigns.length) {
+        el.innerHTML = `<div class="text-center py-16 text-gray-400">
+      <p class="text-lg mb-2">No campaigns yet</p>
+      <p class="text-sm">Upload an Apollo CSV to get started</p>
+    </div>`;
+        return;
+      }
+
+      el.innerHTML = campaigns.map(c => `
+    <div onclick="showCampaignDetail('${c.id}', '${escHtml(c.name)}')"
+      class="bg-white border border-gray-200 rounded-xl p-5 flex items-center justify-between cursor-pointer hover:border-blue-300 hover:shadow-sm transition-all group">
+      <div>
+        <p class="font-semibold">${escHtml(c.name)}</p>
+        <p class="text-sm text-gray-500 mt-0.5">${c.total_leads} leads · ${formatDate(c.created_at)}</p>
+      </div>
+      <div class="flex items-center gap-3">
+        <span class="text-sm px-3 py-1 rounded-full font-medium ${statusClass(c.status)}">${c.status}</span>
+        <button onclick="deleteCampaign(event, '${c.id}', '${escHtml(c.name)}')" class="opacity-0 group-hover:opacity-100 p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all" title="Delete Campaign">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+        </button>
+        <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+        </svg>
+      </div>
+    </div>
+  `).join('');
+    }
+
+    // ── Campaign detail ───────────────────────────────────────────────────────────
+    async function showCampaignDetail(id, name) {
+      currentCampaignId = id;
+      document.getElementById('view-campaigns').classList.add('hidden');
+      document.getElementById('view-campaign').classList.remove('hidden');
+      document.getElementById('campaign-name').textContent = name;
+
+      await loadLeads();
+      startPolling();
+    }
+
+    function showCampaigns() {
+      stopPolling();
+      currentCampaignId = null;
+      document.getElementById('view-campaign').classList.add('hidden');
+      document.getElementById('view-campaigns').classList.remove('hidden');
+      loadCampaigns();
+    }
+
+    async function deleteCampaign(event, id, name) {
+      event.stopPropagation(); // Prevent opening the campaign details
+      if (!confirm(`Are you sure you want to delete campaign "${name}"? This cannot be undone.`)) return;
+
+      const res = await fetch(`/api/campaigns/${id}`, { method: 'DELETE' });
+      if (res.ok) {
+        toast('Campaign deleted successfully', 'success');
+        loadCampaigns();
+      } else {
+        toast('Failed to delete campaign', 'error');
+      }
+    }
+
+    async function loadLeads() {
+      if (!currentCampaignId) return;
+
+      // Get campaign status
+      const statusRes = await fetch(`/api/campaigns/${currentCampaignId}/status`);
+      const statusData = await statusRes.json();
+      const counts = statusData.counts || {};
+      const total = statusData.total_leads || 0;
+      const processed = statusData.processed_leads || 0;
+      const campStatus = statusData.status;
+
+      // Update status badge
+      const badge = document.getElementById('campaign-status-badge');
+      badge.textContent = campStatus;
+      badge.className = `text-xs px-2 py-1 rounded-full font-medium ${statusClass(campStatus)}`;
+
+      // Show/hide progress bar
+      const progressSection = document.getElementById('progress-section');
+      if (campStatus === 'processing') {
+        progressSection.classList.remove('hidden');
+        const pct = total > 0 ? Math.round((processed / total) * 100) : 0;
+        document.getElementById('progress-bar').style.width = pct + '%';
+        document.getElementById('progress-text').textContent = `${processed} / ${total}`;
+      } else {
+        progressSection.classList.add('hidden');
+      }
+
+      // Ready count + send all button
+      const readyCount = counts.ready || 0;
+      const queuedCount = counts.queued || 0;
+      document.getElementById('ready-count').textContent =
+        `${readyCount} ready · ${queuedCount} queued · ${counts.sent || 0} sent · ${counts.failed || 0} failed`;
+      const sendAllBtn = document.getElementById('send-all-btn');
+      if (readyCount > 0) sendAllBtn.classList.remove('hidden');
+      else sendAllBtn.classList.add('hidden');
+
+      // Load Metrics
+      const metricsRes = await fetch(`/api/metrics/${currentCampaignId}`);
+      if (metricsRes.ok) {
+        const mv = await metricsRes.json();
+        document.getElementById('metric-sent').textContent = mv.total_sent;
+        document.getElementById('metric-replies').textContent = mv.replies;
+        document.getElementById('metric-reply-rate').textContent = mv.reply_rate + '%';
+        document.getElementById('metric-bounce-rate').textContent = mv.bounce_rate + '%';
+      }
+
+      // Load leads
+      const leadsRes = await fetch(`/api/campaigns/${currentCampaignId}/leads`);
+      const leads = await leadsRes.json();
+      renderLeads(leads);
+    }
+
+    function renderLeads(leads) {
+      const tbody = document.getElementById('leads-table');
+      if (!leads.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-6 text-center text-gray-400">No leads found.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = leads.map(l => {
+        const name = `${l.first_name || ''} ${l.last_name || ''}`.trim() || '—';
+        const hasError = l.status === 'failed' && l.error_message;
+        return `
+      <tr class="hover:bg-gray-50 transition-colors">
+        <td class="px-4 py-3 font-medium">${escHtml(name)}</td>
+        <td class="px-4 py-3 text-gray-600">${escHtml(l.company || '—')}</td>
+        <td class="px-4 py-3 text-gray-600">${escHtml(l.email || '—')}</td>
+        <td class="px-4 py-3 hidden md:table-cell">
+          <div class="text-xs text-gray-500 truncate max-w-[12rem] cursor-help" title="${escHtml(l.research_notes || 'Pending...')}">
+            ${escHtml(l.research_notes || '—')}
+          </div>
+        </td>
+        <td class="px-4 py-3">
+          <span class="text-xs px-2 py-1 rounded-full font-medium ${statusClass(l.status)}"
+                title="${hasError ? escHtml(l.error_message) : ''}">${l.status}</span>
+        </td>
+        <td class="px-4 py-3">
+          ${l.status === 'ready' ? `
+            <button onclick="openPreview('${l.id}')"
+              class="text-xs bg-blue-50 text-blue-700 px-3 py-1.5 rounded-lg hover:bg-blue-100 font-medium mr-2">
+              Preview
+            </button>` : ''}
+          ${l.status === 'queued' ? `
+            <span class="text-xs text-orange-600 font-medium whitespace-nowrap">In Queue</span>` : ''}
+          ${l.status === 'sent' && !l.reply_status ? `
+            <span class="text-xs text-slate-500 font-medium whitespace-nowrap">Sent ${l.sent_at ? formatDate(l.sent_at) : ''}</span>` : ''}
+          ${l.reply_status === 'positive' || l.status === 'done' ? `
+            <span class="text-xs text-emerald-600 font-medium whitespace-nowrap">Replied!</span>` : ''}
+          ${l.reply_status === 'bounced' ? `
+            <span class="text-xs text-red-600 font-medium whitespace-nowrap">Bounced</span>` : ''}
+          ${l.status === 'failed' ? `
+            <span class="text-xs text-red-500" title="${escHtml(l.error_message || '')}">
+              ${escHtml((l.error_message || 'Unknown error').substring(0, 40))}
+            </span>` : ''}
+        </td>
+      </tr>
+    `;
+      }).join('');
+    }
+
+    // ── Polling ───────────────────────────────────────────────────────────────────
+    function startPolling() {
+      stopPolling();
+      pollInterval = setInterval(async () => {
+        await loadLeads();
+        // Dynamic polling: fast when processing, slow when just waiting for drip/replies
+        const statusRes = await fetch(`/api/campaigns/${currentCampaignId}/status`);
+        const data = await statusRes.json();
+        
+        if (data.status !== 'processing') {
+            // Slow down polling to 15 seconds so we can still watch the queue progress
+            clearInterval(pollInterval);
+            pollInterval = setInterval(async () => {
+                if(currentCampaignId) await loadLeads();
+            }, 15000);
+        }
+      }, 4000);
+    }
+
+    function stopPolling() {
+      if (pollInterval) { clearInterval(pollInterval); pollInterval = null; }
+    }
+
+    // ── New campaign ──────────────────────────────────────────────────────────────
+    function openNewCampaign() {
+      document.getElementById('modal-new-campaign').classList.remove('hidden');
+    }
+
+    async function createCampaign(e) {
+      e.preventDefault();
+      const name = document.getElementById('nc-name').value.trim();
+      const file = document.getElementById('nc-file').files[0];
+      if (!file) return;
+
+      const btn = document.getElementById('nc-submit');
+      btn.textContent = 'Uploading...';
+      btn.disabled = true;
+
+      const form = new FormData();
+      form.append('name', name);
+      form.append('file', file);
+
+      let res;
+      try {
+        res = await fetch('/api/campaigns', { method: 'POST', body: form });
+      } catch (err) {
+        toast('Network Error: Could not connect to the backend.', 'error');
+        btn.textContent = 'Upload & Process';
+        btn.disabled = false;
+        return;
+      }
+      let data;
+      try {
+        data = await res.json();
+      } catch (err) {
+        data = { detail: 'Server Error: ' + res.statusText };
+      }
+
+      btn.textContent = 'Upload & Process';
+      btn.disabled = false;
+
+      if (!res.ok) {
+        toast(data.detail || 'Error creating campaign', 'error');
+        return;
+      }
+
+      closeModal('modal-new-campaign');
+      document.getElementById('nc-name').value = '';
+      document.getElementById('nc-file').value = '';
+      toast(`Campaign created with ${data.total_leads} leads. Processing started!`, 'success');
+      showCampaignDetail(data.id, name);
+    }
+
+    // ── Settings ──────────────────────────────────────────────────────────────────
+    async function openSettings() {
+      document.getElementById('modal-settings').classList.remove('hidden');
+      checkAuthStatus();
+      const res = await fetch('/api/settings');
+      const s = await res.json();
+      document.getElementById('s-first-name').value = s.sender_first_name || '';
+      document.getElementById('s-agency-name').value = s.agency_name || '';
+      document.getElementById('s-value-prop').value = s.value_prop || '';
+      document.getElementById('s-portfolio-link').value = s.portfolio_link || '';
+      document.getElementById('s-daily-limit').value = s.daily_send_limit || 30;
+      document.getElementById('s-llm-provider').value = s.llm_provider || 'gemini';
+    }
+
+    async function saveSettings(e) {
+      e.preventDefault();
+      const payload = {
+        sender_first_name: document.getElementById('s-first-name').value.trim(),
+        agency_name: document.getElementById('s-agency-name').value.trim(),
+        value_prop: document.getElementById('s-value-prop').value.trim(),
+        portfolio_link: document.getElementById('s-portfolio-link').value.trim(),
+        daily_send_limit: parseInt(document.getElementById('s-daily-limit').value) || 30,
+        llm_provider: document.getElementById('s-llm-provider').value,
+      };
+      const res = await fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        closeModal('modal-settings');
+        toast('Settings saved!', 'success');
+      } else {
+        toast('Failed to save settings', 'error');
+      }
+    }
+
+    // ── Email preview ─────────────────────────────────────────────────────────────
+    async function openPreview(leadId) {
+      previewLeadId = leadId;
+      const res = await fetch(`/api/campaigns/${currentCampaignId}/leads`);
+      const leads = await res.json();
+      const lead = leads.find(l => l.id === leadId);
+      if (!lead) return;
+
+      document.getElementById('preview-subject').value = lead.subject_line || '';
+      document.getElementById('preview-body').value = lead.email_draft || '';
+      document.getElementById('modal-preview').classList.remove('hidden');
+    }
+
+    async function saveDraft() {
+      const subject = document.getElementById('preview-subject').value;
+      const body = document.getElementById('preview-body').value;
+      const res = await fetch(`/api/leads/${previewLeadId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ subject_line: subject, email_draft: body }),
+      });
+      if (res.ok) toast('Draft saved!', 'success');
+      else toast('Failed to save draft', 'error');
+    }
+
+    async function sendFromPreview() {
+      await saveDraft();
+      const res = await fetch(`/api/leads/${previewLeadId}/send`, { method: 'POST' });
+      const data = await res.json();
+      if (res.ok) {
+        toast('Added to queue!', 'success');
+        closeModal('modal-preview');
+        loadLeads();
+      } else {
+        toast(data.detail || 'Failed to queue email', 'error');
+      }
+    }
+
+    async function sendAll() {
+      if (!confirm('Queue all ready leads in this campaign?')) return;
+      const btn = document.getElementById('send-all-btn');
+      btn.textContent = 'Queuing...';
+      btn.disabled = true;
+
+      const res = await fetch(`/api/campaigns/${currentCampaignId}/send-all`, { method: 'POST' });
+      const data = await res.json();
+
+      btn.textContent = 'Queue All Ready';
+      btn.disabled = false;
+
+      if (res.ok) {
+        toast(`Queued ${data.sent} emails!${data.errors.length ? ` (${data.errors.length} failed)` : ''}`, 'success');
+        loadLeads();
+      } else {
+        toast(data.detail || 'Error queuing emails', 'error');
+      }
+    }
+
+    // ── Helpers ───────────────────────────────────────────────────────────────────
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function escHtml(str) {
+      return (str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function formatDate(iso) {
+      if (!iso) return '';
+      return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+    }
+
+    function statusClass(status) {
+      const map = {
+        processing: 'bg-yellow-100 text-yellow-700',
+        pending: 'bg-gray-100 text-gray-600',
+        verifying: 'bg-yellow-100 text-yellow-700',
+        researching: 'bg-blue-100 text-blue-700',
+        composing: 'bg-purple-100 text-purple-700',
+        ready: 'bg-green-100 text-green-700',
+        queued: 'bg-orange-100 text-orange-700',
+        sent: 'bg-emerald-100 text-emerald-700',
+        failed: 'bg-red-100 text-red-700',
+        done: 'bg-emerald-100 text-emerald-700',
+      };
+      return map[status] || 'bg-gray-100 text-gray-500';
+    }
+
+    function toast(msg, type = 'success') {
+      const el = document.getElementById('toast');
+      const inner = document.getElementById('toast-inner');
+      inner.textContent = msg;
+      inner.className = `px-4 py-3 rounded-xl shadow-lg text-sm font-medium text-white ${type === 'success' ? 'bg-gray-900' : 'bg-red-600'}`;
+      el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 3500);
+    }
+
+    // Close modals on backdrop click
+    document.querySelectorAll('.fixed.inset-0').forEach(modal => {
+      modal.addEventListener('click', e => {
+        if (e.target === modal) modal.classList.add('hidden');
+      });
+    });
+  </script>
+</body>
+
+</html>

@@ -1,0 +1,10 @@
+.env
+credentials.json
+token.json
+token_gmail.json
+.tmp/
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
